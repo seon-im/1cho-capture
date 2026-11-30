@@ -30,17 +30,10 @@ const snapshots = new Map<number, SnapshotEntry>()
 let snapshotGeneration = 0
 
 // v0.9.9: 오버레이 창의 "화면 캡처 제외" 지원 여부.
-// macOS 는 전부 지원(NSWindowSharingNone), Windows 는 10 2004(빌드 19041)
-// 이상에서만 WDA_EXCLUDEFROMCAPTURE 로 동작 (미만은 검은 박스 폴백이라 제외).
-function winBuildAtLeast(minBuild: number): boolean {
-  try {
-    return Number(os.release().split('.')[2] ?? 0) >= minBuild
-  } catch {
-    return false
-  }
-}
-const CAPTURE_EXCLUSION_SUPPORTED =
-  process.platform === 'darwin' || (process.platform === 'win32' && winBuildAtLeast(19041))
+// v0.9.10: Windows 는 다시 끔 — 투명(layered) 창에 WDA_EXCLUDEFROMCAPTURE 를
+// 걸면 일부 PC 에서 오버레이가 화면에 아예 안 그려져 영역 캡처 단축키가
+// "무반응"처럼 보이는 문제. macOS(NSWindowSharingNone)만 유지.
+const CAPTURE_EXCLUSION_SUPPORTED = process.platform === 'darwin'
 
 /**
  * v0.3.1 UX 개편: 맥 Cmd+Shift+4 처럼 "라이브 화면" 위에 투명 오버레이만 띄우고,
@@ -317,10 +310,13 @@ export async function openRegionOverlay(): Promise<void> {
   // v0.7.5: 깨진 entries 정리 + 디스플레이 변경 자동 반영
   ensureHealthyEntries()
 
-  // 이미 보이는 오버레이가 있으면 진짜 열린 상태 → 무시
+  // v0.9.10: 이미 보이는 오버레이가 있으면 → 무시하지 않고 정리 후 새로 연다.
+  // 오버레이가 화면에 안 그려진 채 "보이는 상태"로 남으면 60초 자동 정리 전까지
+  // 단축키가 계속 무시되던 문제 방지.
   if (isAnyOverlayVisible()) {
-    isOpen = true
-    return
+    console.warn('[overlay] 이미 열린 오버레이 감지 → 정리 후 다시 열기')
+    closeAllOverlays()
+    await disposeSnapshots()
   }
 
   // isOpen 플래그가 stuck 상태면 자동 리셋 (첫 단축키 무반응 → 두 번째에 작동 패턴 해결)
