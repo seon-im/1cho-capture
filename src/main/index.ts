@@ -93,7 +93,7 @@ app.whenReady().then(async () => {
   createTray()
 
   // 단축키 등록 결과를 받아서 실패 시 트레이에 배지 표시 (v0.3.0)
-  const { failed } = registerHotkeys(getSettings().hotkeys)
+  const { failed } = registerHotkeys(getSettings().hotkeys, getSettings().hotkeyPriority)
   setHotkeyFailureBadge(failed)
 
   // v0.3.0: 창 예열 — 앱 시작 시 숨김 상태로 미리 생성해서 첫 캡처 지연 제거.

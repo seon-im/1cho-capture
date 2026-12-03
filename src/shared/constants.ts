@@ -19,6 +19,7 @@ export const DEFAULT_SETTINGS: Omit<AppSettings, 'saveFolder'> = {
     showOnStartup: true
   },
   autoStart: true,
+  hotkeyPriority: true,
   captureBox: {
     lastSize: { width: 800, height: 600 },
     presets: [

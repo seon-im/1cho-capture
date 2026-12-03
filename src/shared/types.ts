@@ -21,6 +21,8 @@ export interface AppSettings {
   autoStart: boolean
   /** v0.8.0: 창 캡처 박스 프리셋 + 마지막 사용 사이즈 */
   captureBox: CaptureBoxSettings
+  /** v0.9.11: (Windows) 다른 프로그램과 단축키가 겹쳐도 1초캡처가 우선 (기본 true) */
+  hotkeyPriority: boolean
 }
 
 export interface CaptureBoxPreset {

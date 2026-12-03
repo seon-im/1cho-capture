@@ -7,3 +7,4 @@ dist
 .vscode
 *.tsbuildinfo
 release-artifacts
+resources/hotkey-hook/*.exe

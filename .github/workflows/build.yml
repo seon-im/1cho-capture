@@ -34,6 +34,29 @@ jobs:
         with:
           node-version: 20
       - run: npm ci
+      # v0.9.11: 단축키 우선 적용 도우미 — Windows 내장 .NET Framework csc 로 빌드
+      - name: Build hotkey hook helper
+        shell: pwsh
+        run: |
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize+ /r:System.Windows.Forms.dll /out:resources\hotkey-hook\HotkeyHook.exe resources\hotkey-hook\HotkeyHook.cs
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      # 후킹 설치(READY) + stdin 닫으면 스스로 종료하는지 확인
+      - name: Smoke test hotkey hook helper
+        shell: pwsh
+        timeout-minutes: 2
+        run: |
+          $psi = New-Object System.Diagnostics.ProcessStartInfo
+          $psi.FileName = (Resolve-Path resources\hotkey-hook\HotkeyHook.exe).Path
+          $psi.Arguments = "region:67:3"
+          $psi.UseShellExecute = $false
+          $psi.RedirectStandardOutput = $true
+          $psi.RedirectStandardInput = $true
+          $p = [System.Diagnostics.Process]::Start($psi)
+          $line = $p.StandardOutput.ReadLine()
+          Write-Host "helper: $line"
+          $p.StandardInput.Close()
+          if (-not $p.WaitForExit(5000)) { $p.Kill(); throw "stdin 닫아도 종료 안 됨" }
+          if ($line -ne "READY") { throw "READY 대신: $line" }
       - run: npx electron-vite build && npx electron-builder --win --publish never
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4

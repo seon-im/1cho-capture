@@ -207,12 +207,12 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.SETTINGS_SET, async (_, patch: Partial<AppSettings>) => {
     const next = setSettings(patch)
     // 단축키 변경 시 재등록 + 트레이 경고 업데이트
-    if (patch.hotkeys) {
+    if (patch.hotkeys || patch.hotkeyPriority !== undefined) {
       const [{ registerHotkeys }, { setHotkeyFailureBadge }] = await Promise.all([
         import('./hotkey'),
         import('./tray')
       ])
-      const { failed } = registerHotkeys(next.hotkeys)
+      const { failed } = registerHotkeys(next.hotkeys, next.hotkeyPriority)
       setHotkeyFailureBadge(failed)
     }
     // v0.6.2: 자동 시작 on/off 변경 시 OS 등록 상태 반영

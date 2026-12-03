@@ -107,6 +107,23 @@ export function Settings(): JSX.Element {
             </div>
           ))}
         </div>
+        {/* v0.9.11: 단축키 우선 적용 (Windows 전용) */}
+        {!navigator.platform.toUpperCase().includes('MAC') && (
+          <label className="flex items-center justify-between bg-gray-800 rounded px-3 py-3 mt-2 cursor-pointer">
+            <div>
+              <div className="text-sm">다른 프로그램보다 단축키 우선 적용</div>
+              <div className="text-xs text-gray-400 mt-0.5">
+                다른 프로그램이 같은 단축키를 써도 1초캡처가 먼저 실행돼요. 백신이 막으면 꺼 주세요
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={cfg.hotkeyPriority}
+              onChange={(e) => setField('hotkeyPriority', e.target.checked)}
+              className="w-5 h-5 accent-blue-500"
+            />
+          </label>
+        )}
       </section>
 
       <section>

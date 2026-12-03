@@ -9,6 +9,7 @@ import {
   shootCaptureBox
 } from './windows/captureBox'
 import { startScrollCapture } from './capture/scroll'
+import { acceleratorToVk, startHotkeyHook, stopHotkeyHook, type HookBinding } from './hotkeyHook'
 
 /**
  * 단축키 등록 결과. `failed`는 다른 앱과 충돌해서 등록되지 못한 단축키 문자열 배열.
@@ -18,21 +19,27 @@ export interface RegisterResult {
   failed: string[]
 }
 
-export function registerHotkeys(cfg: HotkeyConfig): RegisterResult {
+export function registerHotkeys(cfg: HotkeyConfig, priority = true): RegisterResult {
   globalShortcut.unregisterAll()
 
-  const failed: string[] = []
-  const tryRegister = (accelerator: string, handler: () => void | Promise<void>): void => {
+  const bindings: HookBinding[] = []
+  const bind = (id: string, accelerator: string, handler: () => void | Promise<void>): void => {
     if (!accelerator) return // 의도적 비활성화
-    if (!safeRegister(accelerator, handler)) failed.push(accelerator)
+    bindings.push({
+      id,
+      accelerator,
+      handler: () => {
+        Promise.resolve(handler()).catch((err) => console.error('[hotkey handler]', err))
+      }
+    })
   }
 
-  tryRegister(cfg.region, () => openRegionOverlay())
-  tryRegister(cfg.fullscreen, async () => {
+  bind('region', cfg.region, () => openRegionOverlay())
+  bind('fullscreen', cfg.fullscreen, async () => {
     const r = await captureFullScreen()
     await openEditorWithImage(r)
   })
-  tryRegister(cfg.window, () => {
+  bind('window', cfg.window, () => {
     // v0.8.6: 토글 동작
     // - 박스 안 떠있을 때: 박스 열기 (마지막 위치/크기 복원)
     // - 박스 떠있을 때: 그 영역을 캡처 (박스 클릭 안 하므로 펼쳐진 메뉴 유지됨)
@@ -44,24 +51,48 @@ export function registerHotkeys(cfg: HotkeyConfig): RegisterResult {
   })
   // v0.9.5: 스크롤 캡처는 Windows 전용 — Mac 은 단축키 자체를 등록하지 않음
   if (process.platform === 'win32') {
-    tryRegister(cfg.scroll, () => startScrollCapture())
+    bind('scroll', cfg.scroll, () => startScrollCapture())
   }
-  tryRegister(cfg.repeat, async () => {
+  bind('repeat', cfg.repeat, async () => {
     const last = getLastCapture()
     if (last) await openEditorWithImage(last)
   })
 
-  if (failed.length > 0) {
-    console.warn('[hotkey] 등록 실패:', failed.join(', '), '(다른 앱과 충돌)')
+  // v0.9.11: Windows 우선 적용 모드 — 후킹으로 표현 가능한 단축키는 후킹 도우미가
+  // 처리하고 (다른 프로그램과 충돌해도 우리가 이김), 나머지만 globalShortcut.
+  const useHook = process.platform === 'win32' && priority
+  const hooked = useHook ? bindings.filter((b) => acceleratorToVk(b.accelerator)) : []
+  const failed = registerShortcuts(bindings.filter((b) => !hooked.includes(b)))
+
+  if (hooked.length > 0) {
+    startHotkeyHook(hooked, () => {
+      // 후킹을 못 쓰면 (백신 차단 등) 기존 방식으로 폴백 + 트레이 경고 갱신
+      const more = registerShortcuts(hooked)
+      import('./tray')
+        .then(({ setHotkeyFailureBadge }) => setHotkeyFailureBadge([...failed, ...more]))
+        .catch(() => undefined)
+    })
+  } else {
+    stopHotkeyHook()
   }
+
   return { failed }
 }
 
-function safeRegister(accelerator: string, handler: () => void | Promise<void>): boolean {
+/** globalShortcut 으로 등록하고 실패한 단축키 문자열 배열을 돌려준다. */
+function registerShortcuts(bindings: HookBinding[]): string[] {
+  const failed = bindings
+    .filter((b) => !safeRegister(b.accelerator, b.handler))
+    .map((b) => b.accelerator)
+  if (failed.length > 0) {
+    console.warn('[hotkey] 등록 실패:', failed.join(', '), '(다른 앱과 충돌)')
+  }
+  return failed
+}
+
+function safeRegister(accelerator: string, handler: () => void): boolean {
   try {
-    return globalShortcut.register(accelerator, () => {
-      Promise.resolve(handler()).catch((err) => console.error('[hotkey handler]', err))
-    })
+    return globalShortcut.register(accelerator, handler)
   } catch (e) {
     console.error('[hotkey register]', accelerator, e)
     return false
@@ -70,4 +101,5 @@ function safeRegister(accelerator: string, handler: () => void | Promise<void>):
 
 export function unregisterAllHotkeys(): void {
   globalShortcut.unregisterAll()
+  stopHotkeyHook()
 }
