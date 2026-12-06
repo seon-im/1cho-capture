@@ -1,11 +1,23 @@
 import { useEffect, useState } from 'react'
 import type { SettingsBridge } from '../../shared/bridge'
 import type { AppSettings } from '../../shared/types'
+import { DEFAULT_HOTKEYS, RESERVED_HOTKEYS } from '../../shared/constants'
 
 declare global {
   interface Window {
     settings: SettingsBridge
   }
+}
+
+/** 단축키로 쓰면 안 되는 조합이면 이유를, 괜찮으면 null */
+function hotkeyProblem(accelerator: string, hasModifier: boolean, key: string): string | null {
+  if (RESERVED_HOTKEYS.has(accelerator)) {
+    return `${accelerator.replace('Control', 'Ctrl')} 은(는) 복사·붙여넣기 같은 기본 단축키라 쓸 수 없어요`
+  }
+  if (!hasModifier && !/^(F\d{1,2}|PrintScreen)$/.test(key)) {
+    return 'Ctrl, Alt, Shift 중 하나와 함께 눌러 주세요'
+  }
+  return null
 }
 
 const HOTKEY_LABELS: Record<keyof AppSettings['hotkeys'], string> = {
@@ -20,6 +32,7 @@ export function Settings(): JSX.Element {
   const [cfg, setCfg] = useState<AppSettings | null>(null)
   const [version, setVersion] = useState<string>('')
   const [recordingKey, setRecordingKey] = useState<keyof AppSettings['hotkeys'] | null>(null)
+  const [hotkeyNotice, setHotkeyNotice] = useState<string>('')
 
   useEffect(() => {
     window.settings.get().then(setCfg)
@@ -39,9 +52,22 @@ export function Settings(): JSX.Element {
       if (e.shiftKey) parts.push('Shift')
       const key = e.key
       if (['Meta', 'Control', 'Alt', 'Shift'].includes(key)) return
+      if (key === 'Escape' && parts.length === 0) {
+        // ESC 단독 = 입력 취소
+        setRecordingKey(null)
+        return
+      }
       const keyStr = key.length === 1 ? key.toUpperCase() : key
+      const hasModifier = parts.length > 0
       parts.push(keyStr)
       const accelerator = parts.join('+')
+      const problem = hotkeyProblem(accelerator, hasModifier, keyStr)
+      if (problem) {
+        // 대기 상태 유지 → 바로 다른 키를 누르면 됨
+        setHotkeyNotice(problem)
+        return
+      }
+      setHotkeyNotice('')
       updateHotkey(recordingKey, accelerator)
       setRecordingKey(null)
     }
@@ -54,6 +80,15 @@ export function Settings(): JSX.Element {
     const next = { ...cfg, hotkeys: { ...cfg.hotkeys, [key]: value } }
     setCfg(next)
     await window.settings.set({ hotkeys: next.hotkeys })
+  }
+
+  const resetHotkeys = async (): Promise<void> => {
+    if (!cfg) return
+    if (!window.confirm('단축키를 처음 설정으로 되돌릴까요?')) return
+    setRecordingKey(null)
+    setHotkeyNotice('단축키를 처음 설정으로 되돌렸어요')
+    setCfg({ ...cfg, hotkeys: { ...DEFAULT_HOTKEYS } })
+    await window.settings.set({ hotkeys: { ...DEFAULT_HOTKEYS } })
   }
 
   const pickFolder = async (): Promise<void> => {
@@ -81,7 +116,15 @@ export function Settings(): JSX.Element {
       <h1 className="text-xl font-bold">1초캡처 설정</h1>
 
       <section>
-        <h2 className="text-sm font-semibold text-gray-300 mb-2">단축키</h2>
+        <div className="flex items-center justify-between mb-2">
+          <h2 className="text-sm font-semibold text-gray-300">단축키</h2>
+          <button
+            onClick={resetHotkeys}
+            className="px-2 py-1 rounded text-xs bg-gray-700 hover:bg-gray-600"
+          >
+            기본값으로 초기화
+          </button>
+        </div>
         <div className="space-y-2">
           {(Object.keys(HOTKEY_LABELS) as Array<keyof AppSettings['hotkeys']>)
             .filter(
@@ -95,7 +138,10 @@ export function Settings(): JSX.Element {
             >
               <span className="text-sm">{HOTKEY_LABELS[k]}</span>
               <button
-                onClick={() => setRecordingKey(k)}
+                onClick={() => {
+                  setHotkeyNotice('')
+                  setRecordingKey(recordingKey === k ? null : k)
+                }}
                 className={`px-3 py-1 rounded text-xs font-mono ${
                   recordingKey === k
                     ? 'bg-red-600 text-white'
@@ -107,6 +153,7 @@ export function Settings(): JSX.Element {
             </div>
           ))}
         </div>
+        {hotkeyNotice && <p className="text-xs text-amber-400 mt-2">{hotkeyNotice}</p>}
         {/* v0.9.11: 단축키 우선 적용 (Windows 전용) */}
         {!navigator.platform.toUpperCase().includes('MAC') && (
           <label className="flex items-center justify-between bg-gray-800 rounded px-3 py-3 mt-2 cursor-pointer">

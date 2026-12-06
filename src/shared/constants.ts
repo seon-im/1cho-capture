@@ -1,5 +1,13 @@
 import type { AppSettings, HotkeyConfig } from './types'
 
+// v0.9.14: 단축키로 쓰면 복사·붙여넣기 같은 기본 동작을 막아버리는 키
+export const RESERVED_HOTKEYS = new Set(
+  ['A', 'C', 'V', 'X', 'Z', 'Y', 'S', 'F', 'P', 'W', 'T', 'N', 'O'].flatMap((k) => [
+    `Control+${k}`,
+    `Command+${k}`
+  ])
+)
+
 // 사용자 요청: Control+Shift+Z/X/C/V (Mac/Windows 동일)
 // C = 직접 영역 지정 (region)
 export const DEFAULT_HOTKEYS: HotkeyConfig = {
