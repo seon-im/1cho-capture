@@ -53,6 +53,11 @@ interface OverlayEntry {
 
 const entries: OverlayEntry[] = []
 let isOpen = false
+// v0.9.12: 지금 열린 오버레이가 영역 캡처용인지 스크롤 캡처용인지.
+// 예전엔 스크롤 단축키가 scroll.ts 에 플래그만 세우고 "선택 완료" 때만 지워서,
+// ESC/60초 자동 정리로 취소하면 플래그가 남아 다음 영역 캡처가 스크롤 캡처로
+// 바뀌는 문제가 있었음 → 오버레이를 열 때마다 모드를 새로 정함.
+let overlayMode: 'region' | 'scroll' = 'region'
 let autoResetTimer: NodeJS.Timeout | null = null
 const AUTO_RESET_MS = 60_000 // 60초 안에 사용자 액션 없으면 강제 정리
 
@@ -306,7 +311,8 @@ export function keepOverlaysWarm(): void {
 }
 
 /** 단축키 진입점: 라이브 화면 위에 투명 오버레이 즉시 표시. */
-export async function openRegionOverlay(): Promise<void> {
+export async function openRegionOverlay(mode: 'region' | 'scroll' = 'region'): Promise<void> {
+  overlayMode = mode
   // v0.7.5: 깨진 entries 정리 + 디스플레이 변경 자동 반영
   ensureHealthyEntries()
 
@@ -420,6 +426,7 @@ export function closeAllOverlays(): void {
 
 /** 사용자가 ESC 등으로 선택을 취소한 경우: 툴바 복원 + 스냅샷 정리 */
 export function cancelRegionOverlay(): void {
+  overlayMode = 'region'
   closeAllOverlays()
   disposeSnapshots().catch(() => undefined)
   restoreToolbarAfterCapture()
@@ -514,6 +521,8 @@ async function disposeSnapshots(): Promise<void> {
  */
 export async function handleOverlaySelection(selection: RegionSelection): Promise<void> {
   closeAllOverlays()
+  const mode = overlayMode
+  overlayMode = 'region'
 
   const display = screen.getAllDisplays().find((d) => d.id === selection.displayId)
   if (!display) {
@@ -526,7 +535,7 @@ export async function handleOverlaySelection(selection: RegionSelection): Promis
   // 스냅샷 방식이 아니라 기존처럼 라이브 좌표계로 넘김.
   try {
     const scrollMod = await import('../capture/scroll')
-    if (scrollMod.consumeScrollSelectionFlag()) {
+    if (mode === 'scroll') {
       let absX = display.bounds.x + selection.x
       let absY = display.bounds.y + selection.y
       let capW = selection.width

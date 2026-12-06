@@ -48,7 +48,6 @@ interface ScrollSession {
 }
 
 let session: ScrollSession | null = null
-let scrollMode = false
 
 const isMac = process.platform === 'darwin'
 const isWin = process.platform === 'win32'
@@ -69,23 +68,11 @@ export async function startScrollCapture(): Promise<void> {
     return
   }
   if (session) return // 이미 진행 중
-  scrollMode = true
   try {
-    await openRegionOverlay()
+    await openRegionOverlay('scroll')
   } catch (e) {
-    scrollMode = false
     console.error('[scroll] startScrollCapture', e)
   }
-}
-
-export function isScrollSelectionPending(): boolean {
-  return scrollMode
-}
-
-export function consumeScrollSelectionFlag(): boolean {
-  const v = scrollMode
-  scrollMode = false
-  return v
 }
 
 /** 영역 선택 완료 → 세션 시작 + 폴링 개시 */
