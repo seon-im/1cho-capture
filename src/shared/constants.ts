@@ -6,7 +6,7 @@ export const DEFAULT_HOTKEYS: HotkeyConfig = {
   region: 'Control+Shift+C',
   fullscreen: 'Control+Shift+Z',
   window: 'Control+Shift+X',
-  scroll: 'Control+Shift+V',
+  scroll: 'Control+Shift+D', // v0.9.13: V 는 '서식 없이 붙여넣기'와 겹쳐서 D 로 변경
   repeat: ''
 }
 

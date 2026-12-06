@@ -20,7 +20,7 @@ const BUTTONS: Btn[] = [
   { id: 'region', label: '영역', icon: '▢', shortcut: 'Ctrl+Shift+C' },
   { id: 'fullscreen', label: '전체', icon: '◻', shortcut: 'Ctrl+Shift+Z' },
   { id: 'window', label: '창', icon: '▤', shortcut: 'Ctrl+Shift+X' },
-  ...(IS_MAC ? [] : [{ id: 'scroll', label: '스크롤', icon: '⇣', shortcut: 'Ctrl+Shift+V' } as Btn])
+  ...(IS_MAC ? [] : [{ id: 'scroll', label: '스크롤', icon: '⇣', shortcut: 'Ctrl+Shift+D' } as Btn])
 ]
 
 export function Toolbar(): JSX.Element {

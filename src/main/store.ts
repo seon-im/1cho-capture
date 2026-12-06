@@ -5,7 +5,7 @@ import type { AppSettings } from '../shared/types'
 import { DEFAULT_HOTKEYS, DEFAULT_SETTINGS } from '../shared/constants'
 import type { CaptureBoxSettings } from '../shared/types'
 
-const HOTKEY_SCHEMA_VERSION = 2
+const HOTKEY_SCHEMA_VERSION = 3
 
 function defaultSaveFolder(): string {
   return path.join(app.getPath('pictures'), '1초캡처')
@@ -30,6 +30,17 @@ if (looksLikeV1) {
   store.set('hotkeys', DEFAULT_HOTKEYS)
   store.set('_hotkeyVersion', HOTKEY_SCHEMA_VERSION)
   console.log('[store] 단축키를 v2 기본값으로 마이그레이션:', DEFAULT_HOTKEYS)
+}
+
+// v0.9.13: 스크롤 캡처 기본값 Ctrl+Shift+V → Ctrl+Shift+D (서식 없이 붙여넣기 충돌).
+// 예전 기본값을 그대로 쓰던 사용자만 한 번 바꾸고, 이후 직접 V 로 다시 지정하면 유지.
+if ((store.get('_hotkeyVersion') ?? 0) < 3) {
+  const hk = store.get('hotkeys')
+  if (hk?.scroll === 'Control+Shift+V') {
+    store.set('hotkeys', { ...hk, scroll: DEFAULT_HOTKEYS.scroll })
+    console.log('[store] 스크롤 캡처 단축키를 Ctrl+Shift+D 로 변경')
+  }
+  store.set('_hotkeyVersion', HOTKEY_SCHEMA_VERSION)
 }
 
 // v0.8.0: captureBox 설정이 없는 기존 사용자는 default 적용

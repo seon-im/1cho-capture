@@ -109,7 +109,7 @@ export function rebuildMenu(): void {
       ? [
           {
             label: '스크롤 캡처 (자동)',
-            accelerator: 'Ctrl+Shift+V',
+            accelerator: 'Ctrl+Shift+D',
             click: () => startScrollCapture()
           } as MenuItemConstructorOptions
         ]

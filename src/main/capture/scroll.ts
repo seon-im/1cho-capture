@@ -17,7 +17,7 @@ import type { CaptureResult } from '../../shared/types'
 /**
  * v0.9.5 스크롤 캡처 (알캡처 방식 — Windows 전용 자동 스크롤):
  *
- * 1. 사용자가 Ctrl+Shift+V → 기존 region 오버레이로 영역 선택
+ * 1. 사용자가 Ctrl+Shift+D → 기존 region 오버레이로 영역 선택
  * 2. 선택 완료 → scrollController 창 표시 + 자동 스크롤 루프 시작
  * 3. 마우스 휠 이벤트를 주입해 프로그램이 직접 스크롤 (커서 아래 창으로 전달)
  *    → 한 스텝마다 영역 캡처 → row-hash overlap 으로 이어붙임
@@ -52,7 +52,7 @@ let session: ScrollSession | null = null
 const isMac = process.platform === 'darwin'
 const isWin = process.platform === 'win32'
 
-/** Ctrl+Shift+V → 오버레이 띄우고 scroll 모드로 표시 (Windows 전용) */
+/** Ctrl+Shift+D → 오버레이 띄우고 scroll 모드로 표시 (Windows 전용) */
 export async function startScrollCapture(): Promise<void> {
   if (isMac) {
     // v0.9.5: Mac 은 스크롤 캡처 미지원 (UI 에서도 숨김. 구버전 설정의 단축키 대비 가드)
